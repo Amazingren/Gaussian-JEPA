@@ -25,9 +25,9 @@
 <sup>3</sup>University of Amsterdam<br>
 <sup>4</sup>Taiyuan University of Technology &nbsp; · &nbsp; <sup>5</sup>KAUST
 
-[![Project page](https://img.shields.io/badge/Project_page-Explore_in_3D-ac482e?style=flat-square)](https://amazingren.github.io/Gaussian-JEPA/)
-[![Paper](https://img.shields.io/badge/arXiv-2608.15651-202d38?style=flat-square&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2608.15651)
-[![Source release](https://img.shields.io/badge/Source-v2.0.0-202d38?style=flat-square)](https://github.com/Amazingren/Gaussian-JEPA/tree/v2.0.0)
+[![Project page](assets/badges/project.svg)](https://amazingren.github.io/Gaussian-JEPA/)
+[![Paper](assets/badges/paper.svg)](https://arxiv.org/abs/2608.15651)
+[![Source release](assets/badges/release.svg)](https://github.com/Amazingren/Gaussian-JEPA/tree/v2.0.0)
 
 [Overview](#overview) &nbsp; / &nbsp; [Results](#results) &nbsp; / &nbsp;
 [Quick start](#quick-start) &nbsp; / &nbsp; [Documentation](#documentation) &nbsp; / &nbsp;
