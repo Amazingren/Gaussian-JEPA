@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="304" viewBox="0 0 1280 304" role="img" aria-labelledby="title desc">
+  <title id="title">Gaussian-JEPA</title>
+  <desc id="desc">Predict the object. Represent the uncertainty. Self-supervised learning on 3D Gaussian splats.</desc>
+  <rect width="1280" height="304" rx="12" fill="#f3f4f1"/>
+  <path d="M48 48h40" stroke="#ac482e" stroke-width="4"/>
+  <text x="104" y="54" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="600" letter-spacing="2.1" fill="#56616b">3D GAUSSIAN REPRESENTATION LEARNING</text>
+  <text x="44" y="153" font-family="Georgia,'Times New Roman',serif" font-size="83" letter-spacing="-3.6" fill="#202d38">Gaussian-JEPA</text>
+  <text x="48" y="213" font-family="Georgia,'Times New Roman',serif" font-size="29" fill="#202d38">Predict the object.</text>
+  <text x="48" y="253" font-family="Georgia,'Times New Roman',serif" font-size="29" font-style="italic" fill="#ac482e">Represent the uncertainty.</text>
+  <path d="M856 82v170" stroke="#d0d6d6"/>
+  <text x="917" y="157" font-family="Georgia,'Times New Roman',serif" font-size="79" font-style="italic" fill="#202d38">μ</text>
+  <text x="1070" y="157" font-family="Georgia,'Times New Roman',serif" font-size="79" font-style="italic" fill="#ac482e">σ²</text>
+  <path d="M906 182h113M1065 182h129" stroke="#d0d6d6"/>
+  <text x="906" y="211" font-family="Arial,Helvetica,sans-serif" font-size="15" fill="#56616b">Representation</text>
+  <text x="1065" y="211" font-family="Arial,Helvetica,sans-serif" font-size="15" fill="#56616b">Uncertainty</text>
+  <text x="906" y="249" font-family="Arial,Helvetica,sans-serif" font-size="12" letter-spacing="1.1" fill="#56616b">HIDDEN-REGION PREDICTION</text>
+</svg>

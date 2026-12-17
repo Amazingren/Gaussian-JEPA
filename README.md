@@ -1,56 +1,87 @@
-<div align="center">
-
-# Gaussian-JEPA
-
-### Probabilistic Latent Prediction for Self-Supervised Learning on 3D Gaussian Splats
-
-**<a href="https://amazingren.github.io/">Bin Ren</a><sup>1</sup>,
-<a href="https://qimaqi.github.io/">Qi Ma</a><sup>2</sup>,
-<a href="https://unique1i.github.io/">Yue Li</a><sup>3</sup>,
-<a href="https://scholar.google.com/citations?user=rL9CaNwAAAAJ&hl=en&oi=ao">Zongyan Han</a><sup>1</sup>,
-<a href="https://liyidi.github.io/">Yidi Li</a><sup>4</sup>,
-<a href="https://scholar.google.com/citations?user=y3Bpp1IAAAAJ&hl=en">Yuqian Fu</a><sup>5</sup>**<br>
-**<a href="https://scholar.google.com/citations?user=_KlvMVoAAAAJ&hl=en">Rao Muhammad Anwer</a><sup>1</sup>,
-<a href="https://scholar.google.com/citations?user=yqsvxQgAAAAJ&hl=en">Theo Gevers</a><sup>3</sup>,
-<a href="https://scholar.google.com/citations?user=zvaeYnUAAAAJ&hl=en">Fahad Shahbaz Khan</a><sup>1</sup>,
-<a href="https://scholar.google.com/citations?user=M59O9lkAAAAJ&hl=en">Salman Khan</a><sup>1</sup>**
-
-<sup>1</sup>Mohamed bin Zayed University of Artificial Intelligence (MBZUAI) &nbsp;&nbsp;
-<sup>2</sup>ETH Zürich &nbsp;&nbsp;
-<sup>3</sup>University of Amsterdam<br>
-<sup>4</sup>Taiyuan University of Technology &nbsp;&nbsp;
-<sup>5</sup>King Abdullah University of Science and Technology (KAUST)
-
-[![Project Page](https://img.shields.io/badge/Project-Page-176B63?logo=googlechrome&logoColor=white)](https://amazingren.github.io/Gaussian-JEPA/)
-[![arXiv](https://img.shields.io/badge/arXiv-2608.15651-B31B1B?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2608.15651)
-[![Code](https://img.shields.io/badge/Code-GitHub-181717?logo=github&logoColor=white)](https://github.com/Amazingren/Gaussian-JEPA)
-[![Documentation](https://img.shields.io/badge/Docs-Getting_Started-176B63?logo=readthedocs&logoColor=white)](docs/probabilistic.md)
-<br>
-[![Python](https://img.shields.io/badge/Python-3.9-3776AB?logo=python&logoColor=white)](environment.yml)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0.1-EE4C2C?logo=pytorch&logoColor=white)](environment.yml)
-[![CUDA](https://img.shields.io/badge/CUDA-11.8-76B900?logo=nvidia&logoColor=white)](environment.yml)
-[![License](https://img.shields.io/badge/License-CC_BY--SA_4.0-8A2BE2)](LICENSE)
-<br>
-</div>
-
-The default branch implements **probabilistic Gaussian-JEPA** for the revised
-manuscript. The earlier deterministic implementation, results and instructions
-are preserved on [legacy/arxiv-v1](https://github.com/Amazingren/Gaussian-JEPA/tree/legacy/arxiv-v1).
-Use the matching version of the code and weights.
-
-Gaussian-JEPA predicts a distribution over the representation of each hidden
-region of a 3D Gaussian asset. Its mean learns object features and its variance
-estimates latent prediction error given visible context. The method combines
-a full-token EMA teacher pass, grounded projected targets, a soft target from
-the last six teacher layers, and a six-layer probabilistic predictor. At β=1,
-the mean retains the direct gradient of latent regression.
-
 <p align="center">
-  <img src="assets/gaussian_jepa_probabilistic_framework.webp" width="900"
-       alt="Probabilistic Gaussian-JEPA with grounded targets and mean/variance prediction">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme-header-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme-header.svg">
+    <img src="assets/readme-header.svg" width="100%" alt="Gaussian-JEPA — Predict the object. Represent the uncertainty.">
+  </picture>
 </p>
 
-## Installation
+<div align="center">
+
+### Probabilistic Latent Prediction for Self-Supervised Learning<br>on 3D Gaussian Splats
+
+<a href="https://amazingren.github.io/">Bin Ren</a><sup>1</sup> ·
+<a href="https://qimaqi.github.io/">Qi Ma</a><sup>2</sup> ·
+<a href="https://unique1i.github.io/">Yue Li</a><sup>3</sup> ·
+<a href="https://scholar.google.com/citations?user=rL9CaNwAAAAJ&hl=en&oi=ao">Zongyan Han</a><sup>1</sup> ·
+<a href="https://liyidi.github.io/">Yidi Li</a><sup>4</sup><br>
+<a href="https://scholar.google.com/citations?user=y3Bpp1IAAAAJ&hl=en">Yuqian Fu</a><sup>5</sup> ·
+<a href="https://scholar.google.com/citations?user=_KlvMVoAAAAJ&hl=en">Rao Muhammad Anwer</a><sup>1</sup> ·
+<a href="https://scholar.google.com/citations?user=yqsvxQgAAAAJ&hl=en">Theo Gevers</a><sup>3</sup> ·
+<a href="https://scholar.google.com/citations?user=zvaeYnUAAAAJ&hl=en">Fahad Shahbaz Khan</a><sup>1</sup> ·
+<a href="https://scholar.google.com/citations?user=M59O9lkAAAAJ&hl=en">Salman Khan</a><sup>1</sup>
+
+<sup>1</sup>MBZUAI &nbsp; · &nbsp; <sup>2</sup>ETH Zürich &nbsp; · &nbsp;
+<sup>3</sup>University of Amsterdam<br>
+<sup>4</sup>Taiyuan University of Technology &nbsp; · &nbsp; <sup>5</sup>KAUST
+
+[![Project page](https://img.shields.io/badge/Project_page-Explore_in_3D-ac482e?style=flat-square)](https://amazingren.github.io/Gaussian-JEPA/)
+[![Paper](https://img.shields.io/badge/arXiv-2608.15651-202d38?style=flat-square&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2608.15651)
+[![Source release](https://img.shields.io/badge/Source-v2.0.0-202d38?style=flat-square)](https://github.com/Amazingren/Gaussian-JEPA/tree/v2.0.0)
+
+[Overview](#overview) &nbsp; / &nbsp; [Results](#results) &nbsp; / &nbsp;
+[Quick start](#quick-start) &nbsp; / &nbsp; [Documentation](#documentation) &nbsp; / &nbsp;
+[Release scope](#release-scope)
+
+</div>
+
+## Overview
+
+**One object admits many Gaussian parameterizations. What should its representation learn?**
+Gaussian-JEPA predicts a distribution over the representation of each hidden
+region of a 3D Gaussian asset. It learns object features through the predicted
+mean and estimates latent prediction error through the variance.
+
+<p align="center">
+  <img src="assets/gaussian_jepa_probabilistic_framework.webp" width="100%"
+       alt="Gaussian-JEPA method: visible Gaussian tokens enter the context encoder; an EMA teacher supplies targets; the predictor estimates a mean and variance for each hidden region.">
+</p>
+
+*From Gaussian parameters to object representations.* An EMA teacher supplies
+grounded feature targets; the predictor learns hidden-region means and variances
+from visible context. At β=1, the mean retains the direct gradient of latent regression.
+
+| Learn the object | Predict what is missing | Represent uncertainty |
+|---|---|---|
+| Feature targets reduce sensitivity to the choice of Gaussian parameters. | Hidden-region prediction supports reasoning from incomplete observations. | Variance estimates how predictable a region is from visible context. |
+
+## Results
+
+Selected results from the revised manuscript, with the **same encoder, data and
+pretraining epochs** as Gaussian-MAE. Classification and retrieval use separate
+evaluation protocols.
+
+| Evaluation | Gaussian-MAE | **Gaussian-JEPA** |
+|:---|---:|---:|
+| **Frozen representations** | | |
+| ModelNet40 · linear probe (%) | 88.97 ± 0.27 | **89.70 ± 0.13** |
+| ModelNet40 · MLP-3 probe (%) | 87.72 ± 0.17 | **90.61 ± 0.15** |
+| Zero-training category retrieval · mAP (%) | 44.85 | **50.35** |
+| **Incomplete observations** | | |
+| Retrieval with 55% missing · R@1 (%) | 19.80 | **42.79** |
+| ↳ With predicted hidden features · R@1 (%) | — | **60.78** |
+| **Full fine-tuning** | | |
+| ModelNet40 · accuracy (%) | 92.54 ± 0.13 | **92.58 ± 0.06** |
+
+Classification uses one pretraining checkpoint and three downstream seeds.
+The primary gains are in frozen object-level probes and incomplete observations;
+full fine-tuning is comparable. The paper also reports settings where baselines
+perform better. These are manuscript results, not task accuracies remeasured
+during release checks.
+
+## Quick start
+
+### Installation
 
 ```bash
 git clone https://github.com/Amazingren/Gaussian-JEPA.git
@@ -59,56 +90,75 @@ conda env create -f environment.yml
 conda activate gaussian_jepa
 ```
 
-The training pipeline requires CUDA and the native grouping dependencies listed
-in `environment.yml`. See [getting started](docs/getting_started.md) for data
-layout and installation checks.
+Reference environment: **Python 3.9 · PyTorch 2.0.1 · CUDA 11.8**.
+Training requires CUDA and the native grouping dependencies in
+[`environment.yml`](environment.yml). Follow the [setup guide](docs/getting_started.md)
+for data layout and installation checks.
 
 ```bash
 export SHAPENET55GS_PLY_ROOT=/path/to/shapesplat_ply
 export MODELNETGS_PLY_ROOT=/path/to/modelsplat_ply
 ```
 
-## Pretraining and classification
+### Pretraining and classification
+
+**Pretrain on ShapeNet55-GS**
 
 ```bash
 python main.py --config cfgs/pretrain/gaussian_jepa.yaml \
   --exp_name gaussian_jepa --launcher none --seed 0
+```
 
+**Run a frozen linear probe on ModelNet40**
+
+The command below requires a matching probabilistic checkpoint. Its public
+download is **pending**; see [checkpoint status](CHECKPOINTS.md).
+
+```bash
 python main.py --config cfgs/finetune/modelnet40_linear.yaml \
   --finetune_model --ckpts checkpoints/gaussian_jepa_probabilistic_ep300.pth \
   --exp_name modelnet40_linear --seed 0
 ```
 
-`GaussianJEPA` selects the probabilistic model. Six classification configurations
-cover ModelNet10/40 linear, MLP-3 and full transfer. Pretraining uses 1,024
-Gaussians, all 14 attributes, 64 groups of 32, hidden blocks `[11,9,7,5]`, batch
-256 and 300 epochs. See [method and configuration](docs/probabilistic.md).
+`GaussianJEPA` selects the probabilistic model. Six configurations cover
+ModelNet10/40 linear, MLP-3 and full transfer. Canonical pretraining uses
+1,024 Gaussians, all 14 attributes, 64 groups of 32, hidden blocks `[11,9,7,5]`,
+batch 256 and 300 epochs. See the [configuration reference](docs/probabilistic.md).
 
-## Results
+## Documentation
 
-These values reproduce the revised manuscript; they are not measurements from
-the release compatibility checks.
+| Resource | What you will find |
+|:---|:---|
+| [Getting started](docs/getting_started.md) | Environment, data layout and single-object feature extraction |
+| [Method & configuration](docs/probabilistic.md) | Architecture, targets, objective and transfer recipes |
+| [Checkpoints](CHECKPOINTS.md) | Download status, model-only format and loading contract |
+| [Model card](MODEL_CARD.md) | Intended use, input format and limitations |
+| [Validation](docs/validation.md) | Completed compatibility checks and pending native CUDA checks |
 
-| Evaluation | Gaussian-MAE | Gaussian-JEPA |
-|---|---:|---:|
-| ModelNet40 linear probe (%) | 88.97 ± 0.27 | 89.70 ± 0.13 |
-| ModelNet40 MLP-3 probe (%) | 87.72 ± 0.17 | 90.61 ± 0.15 |
-| ModelNet40 full fine-tuning (%) | 92.54 ± 0.13 | 92.58 ± 0.06 |
-| Zero-training category retrieval (mAP, %) | 44.85 | 50.35 |
-| Retrieval with 55% missing (R@1, %) | 19.80 | 42.79 |
-| Same retrieval with predicted hidden features (R@1, %) | — | 60.78 |
+## Release scope
 
-Classification means use one pretraining checkpoint and three downstream seeds.
-Retrieval uses different protocols, detailed in the paper. The main advantages
-concern accessible object semantics and incomplete observations; the paper also
-reports settings where the baselines perform better.
+**`main` contains the revised probabilistic method.** The earlier deterministic
+implementation and its results remain available on
+[`legacy/arxiv-v1`](https://github.com/Amazingren/Gaussian-JEPA/tree/legacy/arxiv-v1).
+Use matching code and weights for each version.
 
-## Checkpoints and validation
+| Component | Availability |
+|:---|:---|
+| Probabilistic model & pretraining runner | Included |
+| ModelNet10/40 · linear, MLP-3 & full transfer | Included |
+| Single-object encoder feature extraction | Included |
+| Matching pretrained weights | Public download pending |
+| Revised completion, segmentation, partial retrieval & uncertainty evaluation scripts | Pending |
 
-The new model requires the matching **probabilistic** checkpoint. Its public
-download is pending; the original deterministic weights are incompatible with
-the complete current model. [CHECKPOINTS.md](CHECKPOINTS.md) records the model-only
-artifact's digest and loading contract.
+The old task scripts remain in the v1 archive and do not reproduce the revised
+paper. The complete current model requires probabilistic weights; original
+deterministic weights are incompatible. CPU compatibility checks are documented
+in the [validation record](docs/validation.md); native CUDA validation is pending.
+
+<details>
+<summary><strong>Checkpoint compatibility checks</strong></summary>
+
+With the matching checkpoint available locally:
 
 ```bash
 python tools/check_probabilistic_cpu.py \
@@ -118,25 +168,21 @@ python tools/smoke_test_release.py \
   --checkpoint checkpoints/gaussian_jepa_probabilistic_ep300.pth
 ```
 
-[Validation status](docs/validation.md) distinguishes completed CPU checks from
-native CUDA checks. These commands do not train on a dataset or reproduce task
-accuracies.
+These checks require no training dataset and do not reproduce task accuracies.
+The second command requires CUDA and the native dependencies.
 
-## Release scope
+</details>
 
-This update provides the probabilistic model, pretraining runner, six ModelNet
-transfer recipes and single-object encoder feature extraction. Updated scripts
-for the additional paper evaluations—including completion, segmentation,
-partial retrieval and uncertainty analysis—will follow. The earlier task scripts
-remain in the [v1 archive](https://github.com/Amazingren/Gaussian-JEPA/tree/legacy/arxiv-v1);
-they should not be used as revised-paper reproduction commands.
+## Citation
 
-## Citation and attribution
+Please use the citation exported by the
+[latest arXiv record](https://arxiv.org/abs/2608.15651).
+The link always follows the latest public version. The probabilistic method
+updates the deterministic release; keep their results separate.
 
-Use the citation exported by the [latest arXiv record](https://arxiv.org/abs/2608.15651).
-The arXiv link follows the latest public version. The revision updates the
-method; its results should be kept separate from the deterministic release.
+## Acknowledgments & license
 
 This work builds on [ShapeSplat / Gaussian-MAE](https://github.com/qimaqi/ShapeSplat-Gaussian_MAE)
-and [Point-MAE](https://github.com/Pang-Yatian/Point-MAE). The original
-[license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md) are retained.
+and [Point-MAE](https://github.com/Pang-Yatian/Point-MAE).
+The original [CC BY-SA 4.0 license](LICENSE) and
+[third-party notices](THIRD_PARTY_NOTICES.md) are retained.
