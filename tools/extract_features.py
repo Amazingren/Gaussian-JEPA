@@ -106,7 +106,7 @@ def sample_fixed_budget(data: np.ndarray, count: int, seed: int) -> tuple[np.nda
 
 
 def load_encoder(checkpoint_path: Path, device: torch.device):
-    from models.Gaussian_JEPA_ExpMultiScale import _EncoderCore
+    from models.probabilistic.grounding import _EncoderCore
 
     checkpoint = torch.load(checkpoint_path, map_location="cpu")
     state = checkpoint.get("base_model", checkpoint)
@@ -164,7 +164,7 @@ def main() -> None:
     points = torch.from_numpy(sampled).unsqueeze(0).to(device=device, dtype=torch.float32)
 
     encoder = load_encoder(args.checkpoint, device)
-    from models.transformer import Group
+    from models.probabilistic.transformer import Group
 
     group = Group(
         num_group=args.num_groups,

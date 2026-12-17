@@ -1,11 +1,25 @@
 import torch
+import torch.nn.functional as F
 import torch.nn as nn
 from timm.models.layers import DropPath
 from utils import misc
 from utils.logger import *
-from knn_cuda import KNN
 
-from models.neural_nn import N3AggregationBase
+from .neural_nn import N3AggregationBase
+
+
+class KNN:
+    """knn_cuda.KNN, imported on first call. The default neighbours are knn_torch (see TOKENIZER below), and
+    importing knn_cuda JIT-compiles a CUDA extension, so it is only loaded when the "knn" option is used."""
+
+    def __init__(self, **kwargs):
+        self.kwargs, self._knn = kwargs, None
+
+    def __call__(self, ref, query):
+        if self._knn is None:
+            from knn_cuda import KNN as _KNN
+            self._knn = _KNN(**self.kwargs)
+        return self._knn(ref, query)
 
 
 class Encoder(nn.Module):  # Embedding module
@@ -188,6 +202,74 @@ class SoftEncoder(nn.Module):
         return indices
 
 
+# ---------------------------------------------------------------------------
+# Splat-native tokenizer (CVPR 2027). Options, all off by default (= FPS + KNN on centres):
+#   centers   "fps" | "mass_fps"       FPS over the half of the Gaussians with the largest
+#                                       rendering mass (opacity x volume) instead of all of them
+#   neighbors "knn" | "knn_torch" | "contribution"
+#                                       knn_torch: the same k nearest centres computed with torch
+#                                       (cdist + topk) instead of knn_cuda; contribution: a group holds
+#                                       the Gaussians with the largest splatting contribution
+#                                       alpha_i * exp(-1/2 d_M^2(c, i)) at its centre (d_M: Mahalanobis
+#                                       distance under the Gaussian's covariance), ranked in log space
+#   pose      "center" | "mean"        the token position is the mass-weighted mean of its members
+# Needs the extra columns of datasets/splat_columns.py (GJ_SPLAT_COLUMNS=1). Set from a config
+# (`model.tokenizer: {centers: ..., neighbors: ..., pose: ...}`) via set_tokenizer(), or from the
+# environment variable GJ_TOKENIZER="mass_fps,contribution,mean" (same order), which every
+# evaluation tool inherits, so pretraining and downstream always tokenize the same way.
+# ---------------------------------------------------------------------------
+import os as _os
+
+# Default neighbors use torch nearest-neighbor lookup; native FPS supplies centers.
+TOKENIZER = {"centers": "fps", "neighbors": "knn_torch", "pose": "center"}
+_env = _os.environ.get("GJ_TOKENIZER")
+if _env:
+    TOKENIZER.update(dict(zip(["centers", "neighbors", "pose"], _env.split(","))))
+
+
+def set_tokenizer(spec):
+    """spec: dict with any of centers / neighbors / pose (e.g. config.model.tokenizer)."""
+    for k, v in dict(spec).items():
+        assert k in TOKENIZER, k
+        TOKENIZER[k] = v
+    _os.environ["GJ_TOKENIZER"] = ",".join(TOKENIZER[k] for k in ["centers", "neighbors", "pose"])
+
+
+def tokenizer_active():
+    """True when the splat-native options (not just knn_torch) are on."""
+    return TOKENIZER["centers"] != "fps" or TOKENIZER["pose"] != "center" or TOKENIZER["neighbors"] == "contribution"
+
+
+def _quat_to_rot(q):
+    """q [..., 4] = (w, x, y, z) -> R [..., 3, 3]."""
+    q = F.normalize(q, dim=-1)
+    w, x, y, z = q.unbind(-1)
+    return torch.stack([
+        1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+        2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+        2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y),
+    ], dim=-1).reshape(*q.shape[:-1], 3, 3)
+
+
+def splat_mass(x):
+    """x [B, N, >=18] -> rendering mass alpha * volume [B, N] from the extra columns."""
+    s = x[..., 14:17].clamp_min(1e-6)
+    return x[..., 17].clamp(0, 1) * s.prod(-1)
+
+
+def splat_contribution(x, centers_xyz, eps=1e-4):
+    """Log splatting contribution of every Gaussian (x [B, N, >=18]) at every centre ([B, G, 3]) -> [B, G, N]."""
+    mu, q = x[..., :3], x[..., 7:11]
+    s = x[..., 14:17].clamp_min(eps)
+    alpha = x[..., 17].clamp(0, 1)
+    R = _quat_to_rot(q)                                           # [B, N, 3, 3]
+    d = centers_xyz[:, :, None, :] - mu[:, None, :, :]            # [B, G, N, 3]
+    local = torch.einsum("bgnj,bnjk->bgnk", d, R)                 # R^T d  -> [B, G, N, 3]
+    dm2 = (local / s[:, None]).pow(2).sum(-1)                     # [B, G, N]
+    # log contribution: monotone in the contribution, no ties at zero for far Gaussians
+    return torch.log(alpha[:, None].clamp_min(1e-6)) - 0.5 * dm2
+
+
 class Group(nn.Module):  # FPS + KNN
     def __init__(self, num_group, group_size, attribute=["xyz"], soft_knn=False):
         super().__init__()
@@ -246,10 +328,30 @@ class Group(nn.Module):  # FPS + KNN
             neighborhood = neighborhood - center.unsqueeze(2)
 
         else:  # gaussian attribute
-            center = misc.fps_gs(xyz, self.num_group, self.attribute)  # B G K
-            center_group = center[..., self.attribute_index]
-            xyz_group = xyz[..., self.attribute_index]
-            _, idx = self.knn(xyz_group, center_group)  # B G M
+            tok = TOKENIZER
+            if tokenizer_active():
+                if feature_dim < 18:
+                    raise ValueError("splat-native tokenizer needs the extra columns (GJ_SPLAT_COLUMNS=1)")
+                if self.attribute != ["xyz"]:
+                    raise ValueError("splat-native tokenizer is defined for xyz grouping")
+            if tok["centers"] == "mass_fps":
+                # FPS over the half of the Gaussians that carry the most rendering mass.
+                k = max(num_points // 2, self.num_group)
+                top = splat_mass(xyz).topk(k, dim=1).indices                       # B k
+                cand = torch.gather(xyz, 1, top[..., None].expand(-1, -1, feature_dim))
+                center = misc.fps_gs(cand.contiguous(), self.num_group, self.attribute)
+            else:
+                center = misc.fps_gs(xyz, self.num_group, self.attribute)  # B G K
+            if tok["neighbors"] == "contribution":
+                w = splat_contribution(xyz, center[..., :3])                         # B G N
+                idx = w.topk(self.group_size, dim=2).indices                       # B G M
+            elif tok["neighbors"] == "knn_torch":
+                d = torch.cdist(center[..., self.attribute_index], xyz[..., self.attribute_index])  # B G N
+                idx = d.topk(self.group_size, dim=2, largest=False).indices
+            else:
+                center_group = center[..., self.attribute_index]
+                xyz_group = xyz[..., self.attribute_index]
+                _, idx = self.knn(xyz_group, center_group)  # B G M
 
             assert idx.size(1) == self.num_group
             assert idx.size(2) == self.group_size
@@ -263,6 +365,11 @@ class Group(nn.Module):  # FPS + KNN
             neighborhood = neighborhood.view(
                 batch_size, self.num_group, self.group_size, -1
             ).contiguous()
+            if tok["pose"] == "mean":
+                m = splat_mass(neighborhood)                                        # B G M
+                wgt = m / m.sum(-1, keepdim=True).clamp_min(1e-12)
+                center = center.clone()
+                center[..., :3] = (wgt[..., None] * neighborhood[..., :3]).sum(2)
             neighborhood[..., :3] = neighborhood[..., :3] - center.unsqueeze(2)[..., :3]
 
         return neighborhood, center
@@ -315,7 +422,8 @@ class Attention(nn.Module):
         self.proj = nn.Linear(dim, dim)
         self.proj_drop = nn.Dropout(proj_drop)
 
-    def forward(self, x):
+    def forward(self, x, bias=None):
+        """bias: optional additive attention-logit bias [B, num_heads, N, N] (None = plain attention)."""
         B, N, C = x.shape
         qkv = (
             self.qkv(x)
@@ -326,6 +434,8 @@ class Attention(nn.Module):
         q, k, v = qkv[0], qkv[1], qkv[2]
 
         attn = (q @ k.transpose(-2, -1)) * self.scale
+        if bias is not None:
+            attn = attn + bias
         attn = attn.softmax(dim=-1)
         attn = self.attn_drop(attn)
 
@@ -372,8 +482,8 @@ class Block(nn.Module):
             proj_drop=drop,
         )
 
-    def forward(self, x):
-        x = x + self.drop_path(self.attn(self.norm1(x)))
+    def forward(self, x, bias=None):
+        x = x + self.drop_path(self.attn(self.norm1(x), bias))
         x = x + self.drop_path(self.mlp(self.norm2(x)))
         return x
 

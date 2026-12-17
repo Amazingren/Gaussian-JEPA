@@ -1,17 +1,10 @@
-"""Gaussian-JEPA pretraining and ModelNet transfer models.
+"""Reference dependency for the probabilistic Gaussian-JEPA model.
 
-The pretraining model predicts four non-overlapping target blocks with sizes
-``[11, 9, 7, 5]`` from their shared visible context. An EMA target encoder
-provides stop-gradient targets in two learned latent spaces. Their projectors
-are regularized in feature space with VISReg and cross-covariance objectives;
-no raw Gaussian attribute is reconstructed.
-
-The legacy class names are retained because they form part of the released
-checkpoint state dictionary. Public configurations use concise registry aliases
-defined in :mod:`models`.
+See docs/probabilistic.md for the canonical configuration. The canonical configuration is documented in docs/probabilistic.md.
 """
 
 import copy
+import os
 import math
 
 import torch
@@ -19,8 +12,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from timm.models.layers import trunc_normal_
 
-from .build import MODELS
-from models.transformer import Encoder, Group, SoftEncoder, TransformerDecoder, TransformerEncoder
+from .transformer import Encoder, Group, SoftEncoder, TransformerDecoder, TransformerEncoder
 from utils.checkpoint import get_missing_parameters_message, get_unexpected_parameters_message
 from utils.logger import print_log
 
@@ -31,13 +23,14 @@ _APP_DIMS  = [3, 11, 12, 13]                     # opacity + sh/colour       (4 
 
 
 # ---------------------------------------------------------------------------
-# VISReg feature-space grounding for the two target projections
+
 # ---------------------------------------------------------------------------
 
 class GeoAppGrounding(nn.Module):
     """Feature-space grounding via VISReg + cross-stream decorrelation.
 
-    Distributional regularisation is applied to target-projector outputs.
+    Uses distributional
+    regularisation applied to the teacher projection head outputs.
 
     The module must be called with tensors that still have requires_grad=True
     (i.e. before any .detach()) so that gradients propagate into the projection
@@ -52,7 +45,7 @@ class GeoAppGrounding(nn.Module):
         self.K = num_projections
         # Cache normal quantiles for the current batch size to avoid recomputation.
         self._cached_N = -1
-        self._cached_target = None
+        self._cached_target: torch.Tensor | None = None
 
     def _get_normal_quantiles(self, N: int, device, dtype) -> torch.Tensor:
         if self._cached_N != N:
@@ -197,6 +190,15 @@ class _EncoderCore(nn.Module):
         all_tokens = self.encoder(neighborhood)
         return self.norm(self.blocks(all_tokens, self.pos_embed(center)))
 
+    def forward_layer(self, neighborhood, center, layer):
+        """Token features after transformer block ``layer`` (1-based), before the final norm."""
+        x = self.encoder(neighborhood)
+        pos = self.pos_embed(center)
+        for i, block in enumerate(self.blocks.blocks, start=1):
+            x = block(x + pos)
+            if i == layer:
+                return x
+        raise ValueError(f"layer {layer} > depth {len(self.blocks.blocks)}")
     def forward_full(self, neighborhood, center, mask):
         all_tokens = self.encoder(neighborhood)
         x_all      = self.norm(self.blocks(all_tokens, self.pos_embed(center)))
@@ -204,7 +206,7 @@ class _EncoderCore(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# Multi-target spatial block sampler
+
 # ---------------------------------------------------------------------------
 
 class MultiTargetMaskSampler(nn.Module):
@@ -268,16 +270,19 @@ class MultiTargetMaskSampler(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# Gaussian-JEPA pretraining model
+
 # ---------------------------------------------------------------------------
 
-@MODELS.register_module()
-class Gaussian_JEPA_ExpMultiScale(nn.Module):
-    """Gaussian-JEPA with four heterogeneous, non-overlapping target blocks."""
+class GaussianJEPAWithGrounding(nn.Module):
+    """Grounded predictive encoder with four heterogeneous target blocks.
+
+    The only pretraining change is target block sizes [11, 9, 7, 5] instead of
+    [8, 8, 8, 8]. Their sum remains 32 of G=64 tokens.
+    """
 
     def __init__(self, config):
         super().__init__()
-        print_log("[Gaussian-JEPA]", logger="Gaussian_JEPA_ExpMultiScale")
+        print_log("[GaussianJEPA grounding]", logger="GaussianJEPAWithGrounding")
         self.config        = config
         self.soft_knn      = getattr(config, "soft_knn", False)
         self.trans_dim     = config.transformer_config.trans_dim
@@ -306,7 +311,7 @@ class Gaussian_JEPA_ExpMultiScale(nn.Module):
         for p in self.teacher_encoder.parameters():
             p.requires_grad_(False)
 
-        # Target projection heads are trained by feature-space grounding.
+        # Projection heads — trained by GeoAppGrounding instead of reco loss
         self.teacher_geo_proj = nn.Sequential(
             nn.Linear(self.trans_dim, self.trans_dim),
             nn.GELU(),
@@ -318,7 +323,7 @@ class Gaussian_JEPA_ExpMultiScale(nn.Module):
             nn.Linear(self.trans_dim, self.trans_dim),
         )
 
-        # VISReg feature-space grounding.
+
         num_swd = getattr(config, "num_swd_projections", 256)
         self.grounding = GeoAppGrounding(num_projections=num_swd)
 
@@ -348,12 +353,12 @@ class Gaussian_JEPA_ExpMultiScale(nn.Module):
         self._init_extra_weights()
 
         print_log(
-            f"[Gaussian-JEPA] G={self.num_group}×S={self.group_size}, "
+            f"[GaussianJEPA grounding] G={self.num_group}×S={self.group_size}, "
             f"M={self.num_targets}, target_sizes={self.target_sizes}, "
             f"mask_ratio(actual)={sum(self.target_sizes) / self.num_group:.4f}, "
             f"pred_dim={self.pred_dim}, lambda_ground={self.lambda_ground} | "
-            f"VISReg(K={num_swd}) + CrossCov grounding",
-            logger="Gaussian_JEPA_ExpMultiScale",
+            f"VISReg(K={num_swd}) + CrossCov grounding (no reco loss)",
+            logger="GaussianJEPAWithGrounding",
         )
 
     def _init_extra_weights(self):
@@ -375,18 +380,18 @@ class Gaussian_JEPA_ExpMultiScale(nn.Module):
 
     def load_model_from_ckpt(self, ckpt_path):
         if ckpt_path is None:
-            print_log("Training from scratch!!!", logger="Gaussian_JEPA_ExpMultiScale")
+            print_log("Training from scratch!!!", logger="GaussianJEPAWithGrounding")
             return
         ckpt      = torch.load(ckpt_path, map_location="cpu")
         base_ckpt = {k.replace("module.", ""): v for k, v in ckpt["base_model"].items()}
         incompatible = self.load_state_dict(base_ckpt, strict=False)
         if incompatible.missing_keys:
             print_log(get_missing_parameters_message(incompatible.missing_keys),
-                      logger="Gaussian_JEPA_ExpMultiScale")
+                      logger="GaussianJEPAWithGrounding")
         if incompatible.unexpected_keys:
             print_log(get_unexpected_parameters_message(incompatible.unexpected_keys),
-                      logger="Gaussian_JEPA_ExpMultiScale")
-        print_log(f"[Gaussian-JEPA] Loaded from {ckpt_path}", logger="Gaussian_JEPA_ExpMultiScale")
+                      logger="GaussianJEPAWithGrounding")
+        print_log(f"[GaussianJEPA grounding] Loaded from {ckpt_path}", logger="GaussianJEPAWithGrounding")
 
     def forward(self, pts, noaug=False, **kwargs):
         neighborhood, center = self.group_divider(pts)
@@ -441,7 +446,7 @@ class Gaussian_JEPA_ExpMultiScale(nn.Module):
             total_geo += F.smooth_l1_loss(self.pred_geo_out(x_pred), tgt_geo)
             total_app += F.smooth_l1_loss(self.pred_app_out(x_pred), tgt_app)
 
-        # Grounding operates on pre-detach target projections.
+
         # Provides gradient to teacher_geo_proj and teacher_app_proj via:
         #   VISReg(geo) + VISReg(app): each subspace spans the embedding space
         #   CrossCov(geo, app):        geo and app subspaces stay decorrelated
@@ -459,9 +464,12 @@ class Gaussian_JEPA_ExpMultiScale(nn.Module):
 # Linear-probe / finetune head
 # ---------------------------------------------------------------------------
 
-@MODELS.register_module()
-class PointTransformer_JEPA_ExpMultiScale(nn.Module):
-    """ModelNet classifier initialized from a Gaussian-JEPA encoder."""
+class GaussianJEPAClassifier(nn.Module):
+    """Linear, MLP-3 and full-transfer heads for Gaussian-JEPA.
+
+    Encoder architecture matches the pretraining encoder exactly
+    (same pos_embed dim, depth, etc.). Loads from JEPA_encoder.* keys.
+    """
 
     def __init__(self, config, **kwargs):
         super().__init__()
@@ -531,22 +539,27 @@ class PointTransformer_JEPA_ExpMultiScale(nn.Module):
 
     def load_model_from_ckpt(self, ckpt_path):
         if ckpt_path is None:
-            print_log("Training from scratch!!!", logger="Gaussian_JEPA_ExpMultiScale")
+            print_log("Training from scratch!!!", logger="GaussianJEPAClassifier")
             self.apply(self._init_weights)
             return
         ckpt      = torch.load(ckpt_path, map_location="cpu")
         base_ckpt = {k.replace("module.", ""): v for k, v in ckpt["base_model"].items()}
+        # GJ_ENCODER_PREFIX=teacher_encoder. evaluates the EMA teacher instead of the student
+        # (I-JEPA / V-JEPA convention); default is the student, as in every result so far.
+        prefix = os.environ.get("GJ_ENCODER_PREFIX", "JEPA_encoder.")
         remapped  = {
-            k[len("JEPA_encoder."):]: v
+            k[len(prefix):]: v
             for k, v in base_ckpt.items()
-            if k.startswith("JEPA_encoder.")
+            if k.startswith(prefix)
         }
+        if not remapped:
+            raise RuntimeError(f"no keys with prefix {prefix!r} in {ckpt_path}")
         incompatible = self.load_state_dict(remapped, strict=False)
         if incompatible.missing_keys:
             print_log(get_missing_parameters_message(incompatible.missing_keys),
-                      logger="Gaussian_JEPA_ExpMultiScale")
-        print_log(f"[Gaussian_JEPA_ExpMultiScale] Loaded from {ckpt_path}",
-                  logger="Gaussian_JEPA_ExpMultiScale")
+                      logger="GaussianJEPAClassifier")
+        print_log(f"[GaussianJEPAClassifier] Loaded from {ckpt_path}",
+                  logger="GaussianJEPAClassifier")
 
     def _init_weights(self, m):
         if isinstance(m, nn.Linear):

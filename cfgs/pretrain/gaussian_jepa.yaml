@@ -23,8 +23,13 @@ dataset : {
 
 model : {
   NAME: GaussianJEPA,
-  # Four non-overlapping targets cover 32 of the 64 Gaussian tokens.
+  # Canonical probabilistic method: grounded sharp targets and a soft last-six-layer target.
+  dual_soft_weight: 1.0,
+  dual_soft_topk: 6,
+  gauss_pred: true,
+  nll_beta: 1.0,
   num_targets: 4,
+  tf32: true,
   target_sizes: [11, 9, 7, 5],
   group_size: 32,
   num_group: 64,
@@ -36,14 +41,14 @@ model : {
   num_swd_projections: 256,
 
   transformer_config: {
-    mask_ratio: 0.55,           # compatibility field; target_sizes set the 50% mask
+    mask_ratio: 0.55,           # retained for parity; actual mask = 32/64 = 0.50
     mask_type: 'block',
     trans_dim: 384,
     encoder_dims: 384,
     depth: 12,
     drop_path_rate: 0.1,
     num_heads: 6,
-    decoder_depth: 4,
+    decoder_depth: 6,
     decoder_num_heads: 6,
     pred_dim: 192,
   },

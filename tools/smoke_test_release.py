@@ -76,6 +76,7 @@ def main() -> None:
         torch.cuda.manual_seed_all(args.seed)
 
     config = cfg_from_yaml_file(str(args.config))
+    config.model.norm_attribute = config.dataset.train.others.norm_attribute
     model = build_model_from_cfg(config.model)
     if args.checkpoint is not None:
         load_checkpoint_strict(model, args.checkpoint)

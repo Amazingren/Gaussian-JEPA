@@ -11,7 +11,7 @@ concerns model loading or CUDA operators:
 
 ```bash
 python tools/smoke_test_release.py \
-  --checkpoint checkpoints/gaussian_jepa_ep300.pth
+  --checkpoint checkpoints/gaussian_jepa_probabilistic_ep300.pth
 ```
 
 A useful report includes:
@@ -26,7 +26,7 @@ A useful report includes:
 ## Changes
 
 Keep pull requests narrow and preserve compatibility with the canonical
-`gaussian_jepa_ep300.pth` checkpoint. New experiments should not modify final
+`gaussian_jepa_probabilistic_ep300.pth` checkpoint. New experiments should not modify final
 paper protocols silently; add a separate configuration and document the
 changed assumption. Run Python syntax checks, parse edited YAML files, and
 execute the smallest relevant GPU smoke test before submitting a change.

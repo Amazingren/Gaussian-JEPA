@@ -1,38 +1,35 @@
-# Release validation
+# Validation status
 
-The public code was checked against the reference 300-epoch checkpoint and
-a real ShapeSplats-format PLY asset. This page records the interface contract,
-not a new benchmark result.
+This record concerns the current probabilistic model. It does not inherit the
+older deterministic release's CUDA validation claims.
 
-## Checkpoint
+## CPU compatibility
 
-- File: `gaussian_jepa_ep300.pth`
-- SHA-256: `42e753944cc8e0e763df4bf1c59f465a1f368b5a53c9f87493ec0c07f3eee5bc`
-- Payload: 377 tensors under `checkpoint["base_model"]`
-- Online encoder prefix: `JEPA_encoder.`
+The CPU checks passed during release preparation. They cover strict loading of the matching 407-tensor checkpoint,
+the canonical 32/64 token mask, teacher/predictor execution, the β=1 direct mean
+gradient and construction/loading of all six classification configurations.
+The check runs real PyTorch model code on pre-grouped synthetic inputs. Native
+operator sentinels raise if invoked; this check does not exercise CUDA grouping.
 
-## GPU checks
+The compatibility environment used during preparation is Python 3.13 with
+PyTorch 2.9.1. The reference training environment in `environment.yml` is
+Python 3.9 / PyTorch 2.0.1 / CUDA 11.8. Compatibility in the former does not
+certify the latter's native extensions.
 
-The following checks passed on an NVIDIA H200 NVL:
+The seven implementation dependencies also pass an algorithm-AST comparison
+after class/import renaming and removal of research annotations. On identical
+pre-grouped CPU inputs, all four forward loss terms, all 245 gradient tensors
+and the EMA teacher update are bit-identical to the research implementation.
+This additionally exercises the soft target and grounding branches.
 
-1. CUDA grouping extensions imported successfully.
-2. The reference checkpoint loaded into the public model implementation.
-3. A synthetic pretraining batch produced finite losses and completed one
-   backward pass.
-4. A standard 14-attribute PLY with 15,613 Gaussians was normalized and sampled
-   to the reference 1,024-Gaussian budget.
-5. Feature extraction produced 64 local tokens of 384 dimensions and a
-   normalized 768-dimensional mean/max-pooled representation.
+## Native CUDA
 
-The dataset-free model test is available in
-[`tools/smoke_test_release.py`](../tools/smoke_test_release.py). The real-asset
-interface is exercised by
-[`tools/extract_features.py`](../tools/extract_features.py). Paths to private
-datasets and cluster logs are deliberately not part of the release.
+A native CUDA forward/backward check for the current implementation is pending.
+The supplied command requires no dataset:
 
-## Static checks
+```bash
+python tools/smoke_test_release.py \
+  --checkpoint checkpoints/gaussian_jepa_probabilistic_ep300.pth
+```
 
-All released Python sources pass syntax compilation, all YAML configurations
-parse successfully, and the documentation has no unresolved local links. These
-checks do not replace full downstream training; task protocols and expected
-metrics are listed under [`docs/results`](results/README.md).
+Task accuracies have not been remeasured during source release preparation.

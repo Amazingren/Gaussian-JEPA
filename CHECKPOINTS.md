@@ -1,46 +1,38 @@
-# Checkpoint format
+# Probabilistic checkpoint
 
-Pretrained weights are not included in the current public release. This page
-documents the reference checkpoint layout so that locally supplied weights can
-be used consistently. No baseline or third-party weights are distributed with
-the repository.
+Public download: **pending**. The matching model-only checkpoint is
+`gaussian_jepa_probabilistic_ep300.pth`.
 
-## Pretrained model
+| Property | Value |
+|---|---|
+| Model | Probabilistic Gaussian-JEPA |
+| Pretraining | ShapeNet55-GS, 1,024 Gaussians, 300 epochs |
+| State tensors | 407 under `checkpoint["base_model"]` |
+| Export size | 189,080,579 bytes |
+| SHA-256 | `02bc60823c9f1f473bf573a0d0cc5a14424845c50846a3a9a417ac043cd6a901` |
 
-The reference encoder was pretrained for 300 epochs on ShapeNet55-GS with 1,024
-Gaussians per object.
-
-| File | Pretraining class | Epoch | Size | SHA-256 |
-|---|---|---:|---:|---|
-| `pretrain/gaussian_jepa_shapenet55gs_1k_ep300.pth` | `GaussianJEPA` | 300 | 380,976,155 bytes | `42e753944cc8e0e763df4bf1c59f465a1f368b5a53c9f87493ec0c07f3eee5bc` |
-
-The checkpoint stores 377 tensors in `checkpoint["base_model"]`. Online
-encoder parameters use the prefix `JEPA_encoder.`. The concise public registry
-names `GaussianJEPA` and `PointTransformer_GaussianJEPA` are aliases for the
-legacy class names stored by the training code, so the reference checkpoint is
-loaded without key conversion.
-
-Verify a local copy before use:
+The model-only export contains the student, teacher, predictor and projection
+heads. Optimizer state, metrics, host paths and run metadata are excluded. It
+supports initialization and evaluation, not an optimizer-identical resume.
+The direct check loads every tensor strictly, without renaming model keys.
 
 ```bash
-sha256sum pretrain/gaussian_jepa_shapenet55gs_1k_ep300.pth
+sha256sum checkpoints/gaussian_jepa_probabilistic_ep300.pth
+python tools/check_probabilistic_cpu.py \
+  --checkpoint checkpoints/gaussian_jepa_probabilistic_ep300.pth --check-transfer
 ```
 
-The README commands use `checkpoints/gaussian_jepa_ep300.pth` as a concise
-local alias. Copy the pretrained file to that path before running them:
+Classification loaders extract `JEPA_encoder.*`; an encoder-only checkpoint
+cannot provide predicted hidden features or uncertainty. The older deterministic
+checkpoint belongs to the [v1 archive](https://github.com/Amazingren/Gaussian-JEPA/tree/legacy/arxiv-v1).
+
+For trusted training checkpoints, a model-only export can be produced with:
 
 ```bash
-mkdir -p checkpoints
-cp pretrain/gaussian_jepa_shapenet55gs_1k_ep300.pth \
-  checkpoints/gaussian_jepa_ep300.pth
+python tools/export_model_checkpoint.py --input /path/to/training.pth \
+  --output checkpoints/gaussian_jepa_probabilistic_ep300.pth
 ```
 
-Classification configurations automatically extract `JEPA_encoder.*` when
-this checkpoint is supplied.
-
-## Downstream models
-
-Downstream checkpoints may use the same task-specific wrappers documented for
-ModelNet classification, ShapeNet-Part segmentation, and ShapeNet55-GS
-completion. Their filenames should encode the task, transfer protocol, Gaussian
-budget, and training seed.
+The exporter refuses to overwrite an existing file and emits a digest manifest.
+Equivalent PyTorch re-exports may have different container hashes; verify the
+exact distributed file.

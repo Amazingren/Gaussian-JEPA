@@ -4,19 +4,17 @@ from math import log
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.autograd import Variable
 from models import ops
 
-
-r"""
-Shape parameters: 
+"""
+Shape parameters:
     B -> batch size, N -> number of database items
     M -> number of query items, F -> feature channels of database/query items
     E -> feature channels of embedding
     O -> number of potential neighbors per query item
 
     Potential neighbors:
-    "In practice, for each query item, we confine the set of potential neighbors to a subset of all items, \eg all image patches in a certain local region. 
+    "In practice, for each query item, we confine the set of potential neighbors to a subset of all items, e.g. all image patches in a certain local region.
 This allows our $\nnn$ block to scale linearly in the number of items instead of quadratically."
 """
 
@@ -80,7 +78,7 @@ def log1mexp(x, expm1_guard=1e-7):
     # ie situations where the incoming output gradient is close to 0 and the gradient of expm1 is very large
     expxm1 = torch.expm1(x[not_t])
     log1mexp_fw = (-expxm1).log()
-    log1mexp_bw = (-expxm1+expm1_guard).log()  # limits magnitude of gradient
+    log1mexp_bw = (-expxm1 + expm1_guard).log()  # limits magnitude of gradient
 
     y[not_t] = log1mexp_fw.detach() + (log1mexp_bw - log1mexp_bw.detach())
     return y
@@ -153,7 +151,7 @@ class NeuralNearestNeighbors(nn.Module):
 
 
 """
-Shape parameters: 
+Shape parameters:
     B -> batch size, N -> number of database items
     M -> number of query items, F -> feature channels of database/query items
     E -> feature channels of embedding
@@ -206,8 +204,9 @@ class N3AggregationBase(nn.Module):
         # print_log(f"aggregate_output time: {perf_counter()-tic}", logger="soft_knn detail")
 
         # shape (1, k, 1)
-        temperature = (self.learnable_temp.exp() +
-                       self.log_temp_bias).unsqueeze(0).unsqueeze(2)
+        temperature = (
+            (self.learnable_temp.exp() + self.log_temp_bias).unsqueeze(0).unsqueeze(2)
+        )
 
         # Compute softmax weights for each temperature
         D = D.unsqueeze(1)  # shape (B*G, 1, 1, O)
@@ -216,7 +215,7 @@ class N3AggregationBase(nn.Module):
         # Aggregate output
         xe = xe.unsqueeze(1).expand(-1, self.k, -1, -1)  # shape (B*G, k, E, O)
         # shape (B*G, E, k, 1)
-        z = torch.einsum('biko,bkeo->beki', W, xe).squeeze()
+        z = torch.einsum("biko,bkeo->beki", W, xe).squeeze()
 
         del D, W, xe
         return z

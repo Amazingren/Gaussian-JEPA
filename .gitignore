@@ -1,6 +1,4 @@
 # custom
-render_scripts/render_shapenet_job0.sh
-render_scripts/render_modelnet_job0.sh
 local.env
 
 # standard
@@ -106,8 +104,6 @@ experiments/
 joblogs/
 sh_jobs/joblogs/
 sh_jobs/pretrain/joblogs/
-segmentation_gs/log/
-segmentation_gs/sh_jobs/joblogs/
 wandb/
 logs/
 
